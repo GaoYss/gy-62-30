@@ -7,7 +7,14 @@ from django.views.decorators.http import require_http_methods
 from backend.common.http import error, list_response, ok, parse_json
 
 from .models import Appointment
-from .services import create_appointment, list_appointments, serialize_appointment, update_appointment
+from .services import (
+    apply_extension,
+    create_appointment,
+    list_appointments,
+    review_extension,
+    serialize_appointment,
+    update_appointment,
+)
 
 
 @csrf_exempt
@@ -39,6 +46,32 @@ def appointment_detail(request, pk):
 
     try:
         appointment = update_appointment(appointment, parse_json(request))
+        appointment.full_clean()
+        appointment.save()
+        return ok(serialize_appointment(appointment))
+    except (ObjectDoesNotExist, ValidationError, IntegrityError, TypeError, ValueError) as exc:
+        return error(str(exc))
+
+
+@csrf_exempt
+@require_http_methods(["POST", "OPTIONS"])
+def appointment_apply_extension(request, pk):
+    appointment = get_object_or_404(Appointment.objects.select_related("resident"), pk=pk)
+    try:
+        appointment = apply_extension(appointment, parse_json(request))
+        appointment.full_clean()
+        appointment.save()
+        return ok(serialize_appointment(appointment))
+    except (ObjectDoesNotExist, ValidationError, IntegrityError, TypeError, ValueError) as exc:
+        return error(str(exc))
+
+
+@csrf_exempt
+@require_http_methods(["POST", "OPTIONS"])
+def appointment_review_extension(request, pk):
+    appointment = get_object_or_404(Appointment.objects.select_related("resident"), pk=pk)
+    try:
+        appointment = review_extension(appointment, parse_json(request))
         appointment.full_clean()
         appointment.save()
         return ok(serialize_appointment(appointment))
